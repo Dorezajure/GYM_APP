@@ -219,6 +219,7 @@
   /* ====== Форма упражнений ====== */
   .form{display:grid;grid-template-columns:minmax(160px,2fr) 80px 140px 100px auto;
         gap:8px;margin:14px 0 4px}
+  .form .hint{grid-column:1/-1}
   input{font:inherit;padding:9px 11px;border:1px solid var(--border);border-radius:9px;
         background:var(--card);color:var(--text);min-width:0}
   input::placeholder{color:var(--muted);opacity:.8}
@@ -527,6 +528,7 @@
       <form class="form" id="form" autocomplete="off">
         <input id="name" list="names" placeholder="Упражнение (напр. Жим лёжа)" required>
         <datalist id="names"></datalist>
+        <div class="hint" id="suggestHint"></div>
         <input id="sets"   type="number" inputmode="numeric" min="0" max="99"   placeholder="Подходы">
         <input id="reps"   type="text" minlength="1" placeholder="10 или 12,10,8,6">
         <input id="weight" type="number" inputmode="decimal" min="0" max="999" step="0.5" placeholder="Вес, кг">
@@ -535,7 +537,6 @@
       <div class="form-help">
         💡 Повторения: одно число (для всех подходов) или список через запятую/пробел — например <code>12,10,8,6</code>. В историю сохранится среднее.
       </div>
-      <div class="hint" id="suggestHint"></div>
       <div class="hint" id="lastHint"></div>
       <div class="hint" id="exerciseStatus" style="color:#dc2626"></div>
 

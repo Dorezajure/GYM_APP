@@ -396,7 +396,7 @@ function renderBlock(item){
 /* ---------- SVG построение линий ---------- */
 function svg(pts){
   const W = 560, H = 220;
-  const PAD = { left:38, right:10, top:24, bottom:34 };
+  const PAD = { left:44, right:10, top:28, bottom:40 };
   const plotW = W - PAD.left - PAD.right;
   const plotH = H - PAD.top - PAD.bottom;
 
@@ -426,13 +426,13 @@ function svg(pts){
   yTicks.forEach(val => {
     const yy = yAt(val);
     parts.push(`<line x1="${PAD.left}" y1="${yy}" x2="${PAD.left+plotW}" y2="${yy}" stroke="${CHART.grid}" stroke-width="1"/>`);
-    parts.push(`<text x="${PAD.left-8}" y="${yy+4.5}" text-anchor="end" font-size="12" fill="${CHART.tick}">${fmtW(val)}</text>`);
+    parts.push(`<text x="${PAD.left-8}" y="${yy+6}" text-anchor="end" font-size="32" font-weight="600" fill="${CHART.tick}">${fmtW(val)}</text>`);
   });
   // ось X
   parts.push(`<line x1="${PAD.left}" y1="${PAD.top+plotH}" x2="${PAD.left+plotW}" y2="${PAD.top+plotH}" stroke="${CHART.axis}" stroke-width="1"/>`);
   XL.forEach(d => {
     const xx = x(d);
-    parts.push(`<text x="${xx}" y="${PAD.top+plotH+16}" text-anchor="middle" font-size="12" fill="${CHART.tick}">${d}</text>`);
+    parts.push(`<text x="${xx}" y="${PAD.top+plotH+22}" text-anchor="middle" font-size="32" fill="${CHART.tick}">${d}</text>`);
   });
 
   // сетка дней с данными (вертикальные пунктиры)
@@ -446,7 +446,7 @@ function svg(pts){
     const px = x(k), py = y(map[k]);
     d += (i===0 ? "M" : "L") + px.toFixed(1) + " " + py.toFixed(1) + " ";
   });
-  parts.push(`<path d="${d}" fill="none" stroke="${CHART.line}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>`);
+  parts.push(`<path d="${d}" fill="none" stroke="${CHART.line}" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>`);
 
   // точки
   let firstW = null;
@@ -458,10 +458,10 @@ function svg(pts){
     let col = CHART.line;
     if (map[k] > firstW) col = CHART.good;
     else if (map[k] < firstW) col = CHART.bad;
-    parts.push(`<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="4" fill="${col}" stroke="${CHART.halo}" stroke-width="1.5"/>`);
+    parts.push(`<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="4.5" fill="${col}" stroke="${CHART.halo}" stroke-width="1.5"/>`);
     // подпись только для первой/последней и уникальных
     if (isFirst || isLast || keys.length <= 4){
-      parts.push(`<text x="${px.toFixed(1)}" y="${(py-8).toFixed(1)}" text-anchor="middle" font-size="12" font-weight="700" fill="${CHART.tick}">${fmtW(map[k])}</text>`);
+      parts.push(`<text x="${px.toFixed(1)}" y="${(py-10).toFixed(1)}" text-anchor="middle" font-size="32" font-weight="700" fill="${CHART.tick}">${fmtW(map[k])}</text>`);
     }
   });
 
