@@ -652,16 +652,13 @@ def get_heatmap(year: int, month: int):
 # image — больше не используется: стикер-бейдж с эмодзи формируется на фронтенде (image = None).
 ACHIEVEMENTS = [
     {"key": "first_workout", "title": "Первая тренировка", "desc": "Записан первый день активности", "icon": "🔥", "metric": "total", "goal": 1, "image": None},
-    {"key": "streak_3",      "title": "Разгорелся",       "desc": "3 дня подряд без пропусков", "icon": "🔥", "metric": "streak", "goal": 3, "image": None},
-    {"key": "streak_7",      "title": "Серия — неделя",   "desc": "7 дней подряд без пропусков", "icon": "⚡", "metric": "streak", "goal": 7, "image": None},
-    {"key": "streak_14",     "title": "Две недели",       "desc": "14 дней подряд без пропусков", "icon": "💎", "metric": "streak", "goal": 14, "image": None},
-    {"key": "streak_30",     "title": "Месяц в строю",    "desc": "30 дней подряд без пропусков", "icon": "👑", "metric": "streak", "goal": 30, "image": None},
     {"key": "total_10",      "title": "Десятка",          "desc": "10 тренировочных дней всего", "icon": "🎯", "metric": "total", "goal": 10, "image": None},
     {"key": "total_25",      "title": "Четверть сотни",   "desc": "25 тренировочных дней всего", "icon": "🚀", "metric": "total", "goal": 25, "image": None},
     {"key": "total_50",      "title": "Полусотня",        "desc": "50 тренировочных дней всего", "icon": "🏆", "metric": "total", "goal": 50, "image": None},
     {"key": "total_100",     "title": "Сотня",            "desc": "100 тренировочных дней всего", "icon": "💯", "metric": "total", "goal": 100, "image": None},
-    {"key": "volume_1000",   "title": "Тонна",            "desc": "1000 кг общего объёма в подходах", "icon": "🏋️", "metric": "volume_kg", "goal": 1000, "image": None},
-    {"key": "volume_10000",  "title": "10 тонн",          "desc": "10 000 кг общего объёма", "icon": "🎖️", "metric": "volume_kg", "goal": 10000, "image": None},
+    {"key": "long_workout",  "title": "Марафонец",        "desc": "Тренировка длилась больше 1,5 часов", "icon": "⏱️", "metric": "long_workout", "goal": 1, "image": None},
+    {"key": "week_workouts", "title": "Три за неделю",     "desc": "3 тренировки за одну неделю", "icon": "🗓️", "metric": "week_workouts", "goal": 3, "image": None},
+    {"key": "month_12",      "title": "Дюжина за месяц",   "desc": "12 тренировок за один месяц", "icon": "📆", "metric": "month_workouts", "goal": 12, "image": None},
 ]
 
 
@@ -739,11 +736,51 @@ def get_achievements():
         total_sets = int(totals["sets"] or 0)
         total_volume = round(float(totals["volume"] or 0), 1)
 
+        # Есть ли тренировка длиной более 1,5 часа (90 минут) по границам времени дня
+        long_workout = 0
+        wd_rows = conn.execute(
+            "SELECT started_at, finished_at FROM workout_days WHERE started_at IS NOT NULL AND finished_at IS NOT NULL"
+        ).fetchall()
+        for r in wd_rows:
+            try:
+                sh, sm = map(int, r["started_at"].split(":"))
+                fh, fm = map(int, r["finished_at"].split(":"))
+                mins = (fh * 60 + fm) - (sh * 60 + sm)
+                if mins >= 90:
+                    long_workout = 1
+                    break
+            except Exception:
+                continue
+
+        # Максимум активных дней за календарную неделю (Пн–Вс)
+        week_workouts = 0
+        if dates:
+            from datetime import date as _date
+            week_offsets = {}
+            for ds in dates:
+                y, m, d = map(int, ds.split("-"))
+                dt = _date(y, m, d)
+                week_start = dt - timedelta(days=dt.weekday())
+                week_offsets[week_start] = week_offsets.get(week_start, 0) + 1
+            week_workouts = max(week_offsets.values(), default=0)
+
+        # Максимум активных дней за календарный месяц
+        month_workouts = 0
+        if dates:
+            month_counts = {}
+            for ds in dates:
+                ym = ds[:7]
+                month_counts[ym] = month_counts.get(ym, 0) + 1
+            month_workouts = max(month_counts.values(), default=0)
+
         metrics = {
             "total": total_days,
             "streak": best_streak,          # для ачивок серии используем лучшую (рекордную) серию
             "sets": total_sets,
             "volume_kg": total_volume,
+            "long_workout": long_workout,
+            "week_workouts": week_workouts,
+            "month_workouts": month_workouts,
         }
 
         items = []
