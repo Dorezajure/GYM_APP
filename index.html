@@ -233,6 +233,11 @@
                   font:inherit;font-size:12px;color:var(--text)}
   .hint{font-size:16px;color:var(--muted);min-height:0;margin-bottom:12px;line-height:1.4}
   .hint:empty{display:none}
+  .next-hint{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+  .next-label{color:var(--muted)}
+  .next-cycle{font:inherit;border:none;background:var(--hover);color:var(--text);
+              width:26px;height:26px;border-radius:50%;cursor:pointer;line-height:1;flex-shrink:0}
+  .next-cycle:hover{background:var(--border)}
   .suggest{color:var(--accent);cursor:pointer;font-weight:600}
   .suggest:hover{text-decoration:underline}
   .suggest .tag{display:inline-block;margin-left:6px;font-size:11.5px;font-weight:600;
@@ -529,6 +534,11 @@
         <input id="name" list="names" placeholder="Упражнение (напр. Жим лёжа)" required>
         <datalist id="names"></datalist>
         <div class="hint" id="suggestHint"></div>
+        <div class="hint next-hint" id="nextHint" style="display:none">
+          <span class="next-label">Следующее обычно:</span>
+          <span class="suggest" id="nextHintText"></span>
+          <button type="button" class="next-cycle" id="nextCycle" title="Другое упражнение">↻</button>
+        </div>
         <input id="sets"   type="number" inputmode="numeric" min="0" max="99"   placeholder="Подходы">
         <input id="reps"   type="text" minlength="1" placeholder="10 или 12,10,8,6">
         <input id="weight" type="number" inputmode="decimal" min="0" max="999" step="0.5" placeholder="Вес, кг">
@@ -720,7 +730,7 @@ function updateDifficultyStyle() {
   else if (d.value === 'hard')   d.classList.add('diff-hard');
 }
 
-$('workoutType').addEventListener('change', () => saveNotes(false));
+$('workoutType').addEventListener('change', async () => { await loadTemplate(); updateNextHint(); saveNotes(false); });
 $('difficulty').addEventListener('change', () => { updateDifficultyStyle(); saveNotes(false); });
 
 function setCalendarCollapsed(collapsed) {
@@ -954,7 +964,72 @@ async function loadDay() {
   renderTable(data.items);
   renderNotes(data.notes || {});
   renderCardio(data.cardio || []);
+  await loadTemplate();
+  updateNextHint();
 }
+
+// --- Подсказка «Следующее обычно» (вариант В) ---
+let templateItems = [];
+let templatePtr = 0;
+
+async function loadTemplate() {
+  const wt = $('workoutType').value;
+  if (!wt) { templateItems = []; templatePtr = 0; return; }
+  try {
+    const res = await fetch('/api/template?workout_type=' + encodeURIComponent(wt));
+    const data = await res.json();
+    templateItems = (data && data.items) || [];
+    templatePtr = 0;
+  } catch (e) {
+    templateItems = [];
+    templatePtr = 0;
+  }
+}
+
+function currentDayNames() {
+  return Array.from(document.querySelectorAll('#tbody tr td.name-cell'))
+    .map(td => td.textContent.trim());
+}
+
+function updateNextHint() {
+  const box = $('nextHint');
+  if (!box) return;
+  const wt = $('workoutType').value;
+  if (!wt || !templateItems.length) { box.style.display = 'none'; return; }
+  // Следующее — первый пункт шаблона, начиная от следующего за последним добавленным.
+  const done = currentDayNames();
+  const sug = $('name').value.trim();
+  if (templatePtr >= templateItems.length) templatePtr = 0;
+  let next = '';
+  for (let i = 0; i < templateItems.length; i++) {
+    const idx = (templatePtr + i) % templateItems.length;
+    if (done.includes(templateItems[idx])) continue;
+    next = templateItems[idx];
+    templatePtr = (idx + 1) % templateItems.length;
+    break;
+  }
+  if (!next) { box.style.display = 'none'; return; }
+  $('nextHintText').textContent = '«' + next + '»';
+  $('nextHintText').title = 'Нажмите, чтобы подставить название';
+  box.style.display = 'flex';
+  box._currentNext = next;
+}
+
+$('nextHintText').addEventListener('click', () => {
+  const next = $('nextHintText').textContent.replace(/[«»]/g, '');
+  if (next) {
+    const inp = $('name'); inp.value = next;
+    // подставляем и «переходим» дальше: пересчитываем от следующего пункта
+    inp.dispatchEvent(new Event('input', { bubbles: true }));
+    updateNextHint();
+  }
+});
+
+$('nextCycle').addEventListener('click', () => {
+  // прокрутить к следующему варианту из шаблона
+  templatePtr = (templatePtr + 1) % Math.max(templateItems.length, 1);
+  updateNextHint();
+});
 
 async function loadSummary() {
   const res = await fetch('/api/summary');

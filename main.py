@@ -293,6 +293,43 @@ def get_day(date: str):
     return {"date": date, "items": items, "notes": notes, "cardio": cardio}
 
 
+@app.get("/api/template")
+def get_template(workout_type: str, include_done: bool = False):
+    """Порядок упражнений последней тренировки с выбранной группой мышц (workout_type).
+
+    Используется для подсказки «следующее упражнение»: фронтенд запрашивает шаблон
+    и вычёркивает уже добавленные в текущий день названия.
+    """
+    if workout_type not in VALID_WORKOUT_TYPES:
+        return {"workout_type": workout_type, "items": []}
+    conn = get_db()
+    try:
+        # Самый свежий день с этой группой мышц, у которого есть упражнения
+        day = conn.execute(
+            """
+            SELECT wd.date
+            FROM workout_days wd
+            WHERE wd.workout_type = %s
+              AND EXISTS (SELECT 1 FROM exercises e WHERE e.date = wd.date)
+            ORDER BY wd.date DESC
+            LIMIT 1
+            """,
+            (workout_type,),
+        ).fetchone()
+        if not day:
+            return {"workout_type": workout_type, "items": []}
+        rows = conn.execute(
+            "SELECT name FROM exercises WHERE date = %s ORDER BY id", (day["date"],)
+        ).fetchall()
+        # Сохраняем уникальную последовательность, но с учетом повторов:
+        # если упражнение встречалось в шаблоне несколько раз, оно должно
+        # предлагаться столько же раз, сколько в последний раз.
+        items = [r["name"] for r in rows]
+    finally:
+        conn.close()
+    return {"workout_type": workout_type, "items": items}
+
+
 @app.get("/api/month")
 def get_month(year: int, month: int):
     if not 1 <= month <= 12:
