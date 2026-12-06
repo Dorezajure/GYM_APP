@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Питание — Дневник тренировок</title>
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Дневник тренировок">
+<script>
+(function(){
+  try{
+    var t = localStorage.getItem('theme');
+    if(!t) t = (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+    document.documentElement.setAttribute('data-theme', t);
+  }catch(e){}
+})();
+</script>
+<style>
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  :root{
+    --bg:#f4f5f7; --card:#fff; --text:#111827; --muted:#6b7280;
+    --accent:#2563eb; --accent-hover:#1d4ed8; --accent-soft:rgba(37,99,235,.08);
+    --border:#e5e7eb; --border-soft:#f1f2f4;
+    --up-bg:#dcfce7; --up-fg:#15803d;
+    --danger:#dc2626; --danger-bg:#fee2e2;
+    --safe-top:env(safe-area-inset-top,0px); --safe-bottom:env(safe-area-inset-bottom,0px);
+    --hover:#f3f4f6; --splash-bg:#fff;
+  }
+  :root[data-theme="dark"]{
+    --bg:#0f172a; --card:#1e293b; --text:#f1f5f9; --muted:#94a3b8;
+    --accent:#3b82f6; --accent-soft:rgba(59,130,246,.16);
+    --border:#334155; --border-soft:#2b3748;
+    --up-bg:rgba(34,197,94,.15); --up-fg:#4ade80;
+    --danger:#f87171; --danger-bg:rgba(239,68,68,.16);
+    --hover:#2c3a4d; --splash-bg:#0f172a;
+  }
+  body{
+    margin:0;background:var(--bg);color:var(--text);
+    font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    padding-top:var(--safe-top);padding-bottom:var(--safe-bottom);
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1080px;margin:0 auto;padding:26px 16px 60px}
+  .topbar{display:flex;align-items:center;gap:12px;margin-bottom:4px;padding-top:4px}
+  .back-btn{
+    display:flex;align-items:center;justify-content:center;
+    width:38px;height:38px;flex:0 0 38px;
+    border:1px solid var(--border);border-radius:12px;
+    background:var(--card);color:var(--text);cursor:pointer;
+    font-size:20px;line-height:1;padding:0;
+    -webkit-tap-highlight-color:transparent;
+  }
+  .back-btn:active{transform:scale(.96)}
+  .topbar h1{font-size:20px;margin:0;letter-spacing:-0.01em;line-height:1.2;flex:1}
+  .theme-btn{
+    display:flex;align-items:center;justify-content:center;
+    width:38px;height:38px;flex:0 0 38px;
+    border:1px solid var(--border);border-radius:12px;
+    background:var(--card);color:var(--text);cursor:pointer;
+    font-size:18px;line-height:1;padding:0;
+  }
+  .sub{color:var(--muted);font-size:13px;margin-bottom:18px}
+  .cards{display:grid;grid-template-columns:1fr;gap:18px;align-items:start}
+  @media (min-width:700px){ .cards{grid-template-columns:1fr 1fr} }
+  .card{background:var(--card);border:1px solid var(--border-soft);border-radius:16px;padding:18px}
+  .card-title{font-size:15px;font-weight:700;margin:0 0 4px}
+  .card-sub{font-size:12px;color:var(--muted);margin:0 0 14px}
+
+  .goal-form{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .goal-form label{grid-column:1/-1;font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin-top:4px}
+  .goal-form label:first-child{margin-top:0}
+  .goal-form input,.goal-form select{
+    grid-column:1/-1;font:inherit;padding:10px 11px;border:1px solid var(--border);
+    border-radius:9px;background:var(--card);color:var(--text);width:100%
+  }
+  .goal-form input:focus,.goal-form select:focus{outline:none;border-color:var(--accent)}
+  .goal-form select{appearance:none;background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'><path d='M1 1l4 4 4-4' fill='none' stroke='%236b7280' stroke-width='1.5' stroke-linecap='round'/></svg>");background-repeat:no-repeat;background-position:right 12px center}
+  .btn-big{
+    grid-column:1/-1;margin-top:6px;font:inherit;font-weight:600;padding:12px 16px;
+    border:0;border-radius:10px;background:var(--accent);color:#fff;cursor:pointer;
+    font-size:15px
+  }
+  .btn-big:hover{background:var(--accent-hover)}
+  .btn-big:disabled{opacity:.6;cursor:default}
+
+  .res-block{margin-top:14px}
+  .kcal-line{display:flex;align-items:baseline;gap:8px}
+  .kcal-val{font-size:34px;font-weight:800;line-height:1}
+  .kcal-unit{color:var(--muted);font-size:14px}
+  .macro-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:12px}
+  .macro{background:var(--border-soft);border-radius:10px;padding:8px 10px;text-align:center}
+  .macro .n{font-size:18px;font-weight:700}
+  .macro .l{font-size:11px;color:var(--muted)}
+
+  .plan-note{font-size:13px;color:var(--muted);margin:0 0 12px}
+  .meal-block{margin-bottom:16px}
+  .meal-head{display:flex;align-items:center;gap:8px;font-weight:700;font-size:14px;margin-bottom:8px}
+  .meal-head .dot{width:8px;height:8px;border-radius:50%;background:var(--accent)}
+  .food-row{display:flex;align-items:center;gap:12px;padding:10px;border:1px solid var(--border-soft);border-radius:12px;margin-bottom:8px}
+  .food-img{width:52px;height:52px;border-radius:10px;object-fit:cover;flex:0 0 52px;background:var(--border-soft);display:flex;align-items:center;justify-content:center;font-size:26px}
+  .food-img img{width:100%;height:100%;border-radius:10px;object-fit:cover}
+  .food-info{flex:1;min-width:0}
+  .food-name{font-weight:600;font-size:14px}
+  .food-nutr{font-size:12px;color:var(--muted)}
+  .food-kcal{font-weight:700;font-size:14px;white-space:nowrap}
+
+  .browse-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+  .food-card{border:1px solid var(--border-soft);border-radius:12px;overflow:hidden;background:var(--card)}
+  .food-card .im{height:92px;background:var(--border-soft);display:flex;align-items:center;justify-content:center;font-size:44px}
+  .food-card .im img{width:100%;height:100%;object-fit:cover}
+  .food-card .bd{padding:8px 10px}
+  .food-card .nm{font-size:13px;font-weight:600}
+  .food-card .kc{font-size:11px;color:var(--muted)}
+  .food-card .cat{font-size:10px;color:var(--accent);text-transform:uppercase;letter-spacing:.04em}
+  .empty{color:var(--muted);font-size:13px;text-align:center;padding:24px 0}
+
+  .prod-search{width:100%;box-sizing:border-box;padding:11px 14px;border:1px solid var(--border);
+    border-radius:12px;background:var(--card);color:var(--text);font:inherit;margin-bottom:8px}
+  .prod-hint{font-size:12px;color:var(--muted);min-height:16px;margin-bottom:6px}
+  .prod-results{display:flex;flex-direction:column;gap:6px;max-height:260px;overflow-y:auto}
+  .prod-item{display:flex;align-items:center;gap:10px;padding:9px 12px;border:1px solid var(--border-soft);
+    border-radius:10px;background:var(--card)}
+  .prod-item .nm{flex:1;font-size:13.5px;font-weight:600}
+  .prod-item .kc{font-size:11px;color:var(--muted);white-space:nowrap}
+  .prod-item .add{flex:0 0 auto;font:inherit;font-size:12.5px;padding:6px 12px;border:1px solid var(--accent);
+    color:var(--accent);background:transparent;border-radius:8px;cursor:pointer}
+  .prod-item .add:hover{background:var(--accent);color:#fff}
+  .g-row{display:flex;align-items:center;gap:6px;flex:0 0 auto}
+  .g-row input{width:62px;padding:6px 8px;border:1px solid var(--border);border-radius:8px;
+    background:var(--card);color:var(--text);font:inherit;font-size:13px;text-align:center}
+  .g-row .u{font-size:11px;color:var(--muted)}
+  .entry-row{display:flex;align-items:center;gap:10px;padding:9px 12px;border:1px solid var(--border-soft);
+    border-radius:10px;background:var(--card);margin-bottom:6px}
+  .entry-row .nm{flex:1;font-size:13.5px;font-weight:600}
+  .entry-row .kc{font-size:11px;color:var(--muted);white-space:nowrap}
+  .entry-row .del{flex:0 0 auto;width:28px;height:28px;border:1px solid var(--border);border-radius:8px;
+    background:transparent;color:var(--danger);cursor:pointer;font-size:16px;line-height:1}
+  .day-total{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:12px;
+    padding:12px 14px;border:1px solid var(--border-soft);border-radius:12px;background:var(--card);
+    font-size:13px}
+  .day-total b{color:var(--text)}
+  @media (max-width:520px){
+    .prod-item,.entry-row{flex-wrap:wrap}
+    .day-total{font-size:12px}
+  }
+
+  .cat-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px;margin-bottom:14px}
+  .cat-chip{display:flex;align-items:center;gap:8px;padding:10px 12px;border:1px solid var(--border);
+    border-radius:10px;background:var(--card);cursor:pointer;user-select:none;transition:border-color .15s,background .15s}
+  .cat-chip input{width:16px;height:16px;accent-color:var(--accent);cursor:pointer;flex:0 0 auto}
+  .cat-chip span{font-size:13px;font-weight:500}
+  .cat-chip.checked{border-color:var(--accent);background:var(--accent-alt, var(--card));color:var(--accent)}
+  .cat-chip.checked span{color:var(--text)}
+
+  /* ---- Набор продуктов на день ---- */
+  .set-note{font-size:13px;color:var(--muted);margin:0 0 12px}
+  .set-total{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px;
+    padding:12px 14px;border:1px solid var(--border-soft);border-radius:12px;background:var(--card);
+    font-size:13px}
+  .set-total b{color:var(--text)}
+  .prods{display:grid;grid-template-columns:1fr;gap:10px}
+  @media (min-width:560px){ .prods{grid-template-columns:1fr 1fr} }
+  .prod-card{display:flex;align-items:center;gap:12px;padding:10px;border:1px solid var(--border-soft);
+    border-radius:12px;background:var(--card)}
+  .prod-card .im{width:56px;height:56px;flex:0 0 56px;border-radius:10px;object-fit:cover;
+    background:var(--border-soft);display:flex;align-items:center;justify-content:center;font-size:28px;overflow:hidden}
+  .prod-card .im img{width:100%;height:100%;object-fit:cover}
+  .prod-card .inf{flex:1;min-width:0}
+  .prod-card .nm{font-weight:600;font-size:14px}
+  .prod-card .qt{font-size:12.5px;color:var(--accent);font-weight:600;margin-top:2px}
+  .prod-card .nutr{font-size:12px;color:var(--muted);margin-top:2px}
+  .prod-card .kc{font-weight:700;font-size:14px;white-space:nowrap}
+
+  /* ---- Сравнение цен (где дешевле белок) ---- */
+  .price-head{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
+  .price-hint{font-size:12px;color:var(--muted);margin:0 0 10px}
+  .price-list{display:flex;flex-direction:column;gap:8px}
+  .price-item{display:flex;align-items:center;gap:12px;padding:10px;border:1px solid var(--border-soft);
+    border-radius:12px;background:var(--card)}
+  .price-item .im{width:48px;height:48px;flex:0 0 48px;border-radius:9px;object-fit:cover;
+    background:var(--border-soft);display:flex;align-items:center;justify-content:center;font-size:24px;overflow:hidden}
+  .price-item .im img{width:100%;height:100%;object-fit:cover}
+  .price-item .inf{flex:1;min-width:0}
+  .price-item .nm{font-weight:600;font-size:13.5px;line-height:1.25}
+  .price-item .store{font-size:11px;color:var(--accent);margin-top:2px;display:flex;align-items:center;gap:4px}
+  .price-item .store .dot{width:6px;height:6px;border-radius:50%;background:var(--accent)}
+  .price-item .right{text-align:right;flex:0 0 auto}
+  .price-item .pp{font-weight:700;font-size:14px}
+  .price-item .ppm{font-size:11px;color:var(--muted)}
+  .price-item .pct{color:var(--accent);font-size:11px}
+  .badge-best{display:inline-block;font-size:10px;font-weight:700;color:#fff;background:var(--accent);
+    border-radius:6px;padding:1px 6px;margin-bottom:2px}
+  .price-empty{color:var(--muted);font-size:13px;text-align:center;padding:16px 0}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar">
+    <button class="back-btn" id="backBtn" type="button" aria-label="Назад">‹</button>
+    <h1>🍽 Питание</h1>
+    <span style="width:38px;flex:0 0 38px"></span>
+  </div>
+  <div class="sub">Рассчитай свою норму калорий и белков — и получи набор продуктов на день, чтобы её набрать.</div>
+
+  <div class="cards">
+    <div class="card">
+      <h3 class="card-title">Твоя норма</h3>
+      <p class="card-sub">Пол, рост и вес нужны, чтобы точнее рассчитать калории и БЖУ.</p>
+      <div class="goal-form" id="goalForm">
+        <label>Пол</label>
+        <select id="gSex">
+          <option value="male">Мужской</option>
+          <option value="female">Женский</option>
+        </select>
+        <label>Возраст, лет</label>
+        <input id="gAge" type="number" inputmode="numeric" value="30" min="10" max="120">
+        <label>Рост, см</label>
+        <input id="gHeight" type="number" inputmode="numeric" value="180" min="100" max="250">
+        <label>Вес тела, кг</label>
+        <input id="gWeight" type="number" inputmode="decimal" value="80" min="30" max="300" step="0.5">
+        <label>Активность</label>
+        <select id="gActivity">
+          <option value="low">Сидячая (мало нагрузки)</option>
+          <option value="medium" selected>Средняя (3–5 тренировок)</option>
+          <option value="high">Высокая (6+ тренировок)</option>
+        </select>
+        <label>Цель</label>
+        <select id="gGoal">
+          <option value="cut">Сушка (снижение жира)</option>
+          <option value="maintain" selected>Поддержание формы</option>
+          <option value="bulk">Набор массы</option>
+        </select>
+        <button class="btn-big" id="calcBtn" type="button">Рассчитать норму</button>
+      </div>
+      <div class="res-block" id="resBlock">
+        <div class="kcal-line"><span class="kcal-val" id="kcalVal">–</span><span class="kcal-unit">ккал/день</span></div>
+        <div class="macro-grid">
+          <div class="macro"><div class="n" id="pVal">–</div><div class="l">белки, г</div></div>
+          <div class="macro"><div class="n" id="fVal">–</div><div class="l">жиры, г</div></div>
+          <div class="macro"><div class="n" id="cVal">–</div><div class="l">углеводы, г</div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3 class="card-title">Какие продукты ищем</h3>
+      <p class="card-sub">Отметь категории — найдём их цены в магазинах Красноярска (Магнит, Командор, Красный Яр).</p>
+      <div class="cat-grid" id="catGrid"></div>
+      <button class="btn-big" id="weekPlanBtn" type="button">Найти цены в магазинах</button>
+    </div>
+
+    <div class="card">
+      <div class="price-head">
+        <h3 class="card-title" style="margin:0">Где дешевле набрать белок</h3>
+      </div>
+      <p class="price-hint">Живые цены из магазинов Красноярска. Показаны белки, жиры и углеводы в упаковке, их доля от твоей дневной нормы и цена за упаковку.</p>
+      <div id="priceList" class="price-list"><div class="price-empty">Загружаем цены из магазинов…</div></div>
+    </div>
+  </div>
+</div>
+
+<script>
+function $(id){return document.getElementById(id)}
+function fmt(n){return Math.round(n*10)/10}
+function api(url, opts){
+  return fetch(url, opts).then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.json()});
+}
+
+/* назад */
+$('backBtn').addEventListener('click', function(){ location.href='/'; });
+
+/* расчёт нормы */
+$('calcBtn').addEventListener('click', saveGoal);
+async function saveGoal(){
+  var btn=$('calcBtn'); btn.disabled=true; btn.textContent='Считаем…';
+  try{
+    var goal = {
+      sex: $('gSex').value,
+      age: parseInt($('gAge').value,10)||0,
+      height_cm: parseFloat($('gHeight').value)||0,
+      weight_kg: parseFloat($('gWeight').value.replace(',', '.'))||0,
+      activity: $('gActivity').value,
+      goal: $('gGoal').value
+    };
+    var res = await api('/api/nutrition/goal', {
+      method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(goal)
+    });
+    $('kcalVal').textContent = res.calories;
+    $('pVal').textContent = res.protein_g;
+    $('fVal').textContent = res.fat_g;
+    $('cVal').textContent = res.carbs_g;
+  }catch(e){ alert('Не удалось рассчитать: '+e.message); }
+  finally{ btn.disabled=false; btn.textContent='Рассчитать норму'; }
+}
+
+function ensureImg(f){
+  if (f && f.image_path){
+    return '<img src="'+f.image_path+'" alt="'+f.name+'">';
+  }
+  return f && f.emoji ? f.emoji : '🍽';
+}
+const MEAL_LABEL = {breakfast:'Завтрак', lunch:'Обед', dinner:'Ужин', snack:'Перекус'};
+
+const CATEGORIES = [
+  ['мясо','Мясо и птица'], ['рыба','Рыба'], ['яйца','Яйца'], ['молочка','Молочка'],
+  ['крупы','Крупы'], ['овощи','Овощи'], ['фрукты','Фрукты'], ['орехи','Орехи и сухофрукты'],
+  ['выпечка','Выпечка'], ['сладости','Сладости'], ['соусы','Соусы и масла'], ['напитки','Напитки']
+];
+
+function buildCatGrid(){
+  var grid = $('catGrid'); grid.innerHTML='';
+  CATEGORIES.forEach(function(c){
+    var chip = document.createElement('label');
+    chip.className = 'cat-chip';
+    chip.innerHTML = '<input type="checkbox" value="'+c[0]+'"><span>'+c[1]+'</span>';
+    chip.querySelector('input').addEventListener('change', function(){
+      chip.classList.toggle('checked', this.checked);
+    });
+    grid.appendChild(chip);
+  });
+}
+
+function getSelectedCats(){
+  return [].slice.call(document.querySelectorAll('#catGrid input:checked')).map(function(i){return i.value;});
+}
+
+// построить чипы категорий и привязать перезагрузку цен к изменению выбора
+buildCatGrid();
+[].forEach.call(document.querySelectorAll('#catGrid input'), function(inp){
+  inp.addEventListener('change', loadPrices);
+});
+$('weekPlanBtn').addEventListener('click', loadPrices);
+
+/* Найти цены выбранных категорий в магазинах */
+function loadPrices(){
+  var list = $('priceList');
+  if(!list) return;
+  var cats = getSelectedCats();
+  if(!cats.length){
+    list.innerHTML = '<div class="price-empty">Отметь категории продуктов выше, чтобы найти цены в магазинах.</div>';
+    return;
+  }
+  try{ localStorage.setItem('planCats', JSON.stringify(cats)); }catch(e){}
+  list.innerHTML = '<div class="price-empty">Ищем цены в магазинах Красноярска…</div>';
+  api('/api/nutrition/prices', {method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({categories: cats})}).then(function(d){
+    // товары с известным весом упаковки и хотя бы одним макросом
+    var items = (d.items||[]).filter(function(i){ return i.pack_g && (i.protein_pack!=null || i.fat_pack!=null || i.carbs_pack!=null); });
+
+    // категории, где польза = больше белка и меньше жира
+    var proteinCats = ['мясо','рыба','яйца','молочка','орехи'];
+    function catIsProt(cat){ return proteinCats.indexOf(cat) !== -1; }
+
+    // сортировка: внутри критерия пользы дешевле в топе
+    items.sort(function(a,b){
+      var pa = a.protein_pack!=null?a.protein_pack:0;
+      var pb = b.protein_pack!=null?b.protein_pack:0;
+      var fa = a.fat_pack!=null?a.fat_pack:0;
+      var fb = b.fat_pack!=null?b.fat_pack:0;
+      var ca = a.carbs_pack!=null?a.carbs_pack:0;
+      var cb = b.carbs_pack!=null?b.carbs_pack:0;
+      var ap = catIsProt(a.category), bp2 = catIsProt(b.category);
+      // сравниваем только внутри одной группы пользы (белковые/углеводные)
+      if(ap !== bp2) return ap ? -1 : 1;
+      // цена: дешевле в топе
+      var pra = a.price!=null?a.price:1e9, prb = b.price!=null?b.price:1e9;
+      if(pra !== prb) return pra - prb;
+      if(ap){ // белковые: больше белка, при равном — меньше жира
+        if(pa !== pb) return pb - pa;
+        return fa - fb;
+      } else { // углеводные: меньше углеводов
+        return ca - cb;
+      }
+    });
+    if(!items.length){ list.innerHTML = '<div class="price-empty">По выбранным категориям не нашлось товаров с данными.</div>'; return; }
+    var storeLabel = d.store_name || 'Командор';
+    var norm = d.target || {protein_g:144, fat_g:72, carbs_g:384};
+    function storeNameOf(i){ 
+      if(i.store_key==='magnit') return 'Магнит';
+      if(i.store_key==='krasyar') return 'Красный Яр';
+      return (i.store_name || 'Командор');
+    }
+    list.innerHTML = items.slice(0, 30).map(function(i){
+      var img = i.photo ? '<img src="'+i.photo+'" alt="'+esc(i.title)+'" loading="lazy">' : '🍖';
+      var packTxt = fmtPack(i.pack_g);
+      var b=fmt(i.protein_pack!=null?i.protein_pack:0);
+      var f=i.fat_pack!=null?fmt(i.fat_pack):'–';
+      var c=i.carbs_pack!=null?fmt(i.carbs_pack):'–';
+      var bp=i.pct_protein!=null?Math.round(i.pct_protein):null;
+      var fp=i.pct_fat!=null?Math.round(i.pct_fat):null;
+      var cp=i.pct_carbs!=null?Math.round(i.pct_carbs):null;
+      var pctLine;
+      if(bp!=null || fp!=null || cp!=null){
+        pctLine = '<div class="ppm pct">норма: <b>'+(bp!=null?bp:0)+'%</b> бел · <b>'+(fp!=null?fp:0)+'%</b> жир · <b>'+(cp!=null?cp:0)+'%</b> углев</div>';
+      } else { pctLine=''; }
+      var bzhu = '<div class="ppm"><b>'+b+' г</b> белка · <b>'+f+' г</b> жира · <b>'+c+' г</b> углев · '+packTxt+'</div>';
+      return '<div class="price-item">'+
+        '<div class="im">'+img+'</div>'+
+        '<div class="inf"><div class="nm">'+esc(i.title)+'</div>'+
+        '<div class="store"><span class="dot"></span>'+esc(storeNameOf(i))+' · '+esc(i.store_name||storeLabel)+'</div>'+
+        bzhu+pctLine+'</div>'+
+        '<div class="right">'+
+          '<div class="pp">'+(i.price!=null?fmt(i.price):'–')+' ₽</div>'+
+          '<div class="ppm">за упаковку</div>'+
+        '</div></div>';
+    }).join('');
+  }).catch(function(e){
+    list.innerHTML = '<div class="price-empty">Не удалось загрузить цены: '+esc(e.message)+'</div>';
+  });
+}
+
+function fmtPack(g){
+  if(!g) return '';
+  if(g >= 1000){ return (Math.round(g/100)/10)+' кг'; }
+  return Math.round(g)+' г';
+}
+// вызвать сразу (на случай, если событие load уже прошло)
+loadPrices();
+
+function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];}); }
+
+// восстановить выбор категорий из localStorage
+function restoreCats(){
+  try{
+    var saved = JSON.parse(localStorage.getItem('planCats')||'[]');
+    if(saved.length){
+      [].forEach.call(document.querySelectorAll('#catGrid input'), function(inp){
+        if(saved.indexOf(inp.value) !== -1){ inp.checked=true; inp.closest('.cat-chip').classList.add('checked'); }
+      });
+    }
+  }catch(e){}
+}
+
+window.addEventListener('load', function(){
+  // подтянуть сохранённую норму
+  api('/api/nutrition/goal').then(function(g){
+    if(g){ $('kcalVal').textContent=g.calories; $('pVal').textContent=g.protein_g;
+           $('fVal').textContent=g.fat_g; $('cVal').textContent=g.carbs_g; }
+  }).catch(function(){});
+  // восстановить выбор и сразу найти цены
+  restoreCats();
+  loadPrices();
+});
+</script>
+</body>
+</html>

@@ -485,6 +485,9 @@
       <button class="ana-btn" id="anaBtn" type="button" aria-label="Аналитика">
         <img src="icon-analytics.png" alt="Аналитика">
       </button>
+      <button class="ana-btn" id="nutritionBtn" type="button" aria-label="Питание" title="Питание">
+        <span class="theme-ico" aria-hidden="true">🍽️</span>
+      </button>
     </div>
   </div>
   <div class="sub">Выбери день, запиши упражнения, отметь время, вес и самочувствие. Улучшения подсвечиваются зелёным с приростом.</div>
@@ -1448,6 +1451,15 @@ loadAchievements({ checkUnlocks: false });
   if (!btn) return;
   btn.addEventListener('click', () => {
     window.location.href = 'analytics.html';
+  });
+})();
+
+// Переход в раздел «Питание»
+(function bindNutrition() {
+  const btn = document.getElementById('nutritionBtn');
+  if (!btn) return;
+  btn.addEventListener('click', () => {
+    window.location.href = 'nutrition.html';
   });
 })();
 
