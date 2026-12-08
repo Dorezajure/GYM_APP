@@ -2054,7 +2054,7 @@ def get_achievements():
         # Максимум активных дней за календарную неделю (Пн–Вс)
         week_workouts = 0
         if dates:
-            from datetime import date as _date
+            from datetime import date as _date, timedelta
             week_offsets = {}
             for ds in dates:
                 y, m, d = map(int, ds.split("-"))
