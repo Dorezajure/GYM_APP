@@ -376,25 +376,29 @@ function renderBlock(item){
   // SVG
   const wrap = document.createElement("div");
   wrap.className = "svg-wrap";
-  wrap.innerHTML = svg(pts);
+  wrap.innerHTML = svg(pts, item.prev_weight);
   blk.appendChild(wrap);
 
   // ИТОГО
   const total = document.createElement("div");
   total.className = "total";
-  const d = item.delta;
+  const baseW = (item.prev_weight != null ? item.prev_weight : item.first_weight);
+  const d = item.last_weight - baseW;
   const arrow = d > 0 ? "▲" : d < 0 ? "▼" : "=";
   let cls = "flat", txt = "Без изменений";
   if (d > 0){ cls = "up"; txt = "Лучше на +" + fmtW(d) + " кг"; }
   else if (d < 0){ cls = "down"; txt = "Хуже на " + fmtW(Math.abs(d)) + " кг"; }
   total.innerHTML =
     `<span class="lab">ИТОГО</span>` +
-    `<span class="delta ${cls}">${arrow} ${txt}</span>`;
+    `<span class="delta ${cls}">${arrow} ${txt}</span>` +
+    (item.prev_weight != null
+      ? `<span class="lab" style="margin-left:10px">с прошлого месяца: ${fmtW(item.prev_weight)} кг</span>`
+      : ``);
   blk.appendChild(total);
 }
 
 /* ---------- SVG построение линий ---------- */
-function svg(pts){
+function svg(pts, prevW){
   const W = 560, H = 220;
   const PAD = { left:44, right:26, top:28, bottom:40 };
   const plotW = W - PAD.left - PAD.right;
@@ -405,7 +409,8 @@ function svg(pts){
   }
 
   let wMin = Infinity, wMax = -Infinity;
-  pts.forEach(p => { wMin = Math.min(wMin, p.weight); wMax = Math.max(wMax, p.weight); });
+  const values = pts.map(p => p.weight).concat(prevW != null ? [prevW] : []);
+  values.forEach(w => { wMin = Math.min(wMin, w); wMax = Math.max(wMax, w); });
   if (wMax === wMin) wMax += 1;
   const pad = (wMax - wMin) * 0.15 || 1;
   const lo = wMin - pad, hi = wMax + pad;
@@ -439,31 +444,48 @@ function svg(pts){
   const map = {};                    // day -> weight
   pts.forEach(p => { map[+p.date.split("-")[2]] = p.weight; });
 
-  // кривая
+  // X-координата точки: узел «день 0» (предел прошлого месяца) рисуем на левом краю.
+  const xAt = day => day <= 1 ? PAD.left : x(day);
+
+  // кривая (сначала может идти узел из прошлого месяца)
   let d = "";
   const keys = Object.keys(map).map(Number).sort((a,b)=>a-b);
+  if (prevW != null && keys.length){
+    // если первая точка месяца не в день 1 — всё равно соединяем от prevW к ней
+    const firstKey = keys[0];
+    d += "M" + xAt(0).toFixed(1) + " " + y(prevW).toFixed(1);
+    d += "L" + xAt(firstKey).toFixed(1) + " " + y(map[firstKey]).toFixed(1) + " ";
+  }
   keys.forEach((k,i) => {
-    const px = x(k), py = y(map[k]);
-    d += (i===0 ? "M" : "L") + px.toFixed(1) + " " + py.toFixed(1) + " ";
+    const px = xAt(k), py = y(map[k]);
+    d += (i===0 && prevW == null ? "M" : "L") + px.toFixed(1) + " " + py.toFixed(1) + " ";
   });
   parts.push(`<path d="${d}" fill="none" stroke="${CHART.line}" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>`);
 
   // точки
   let firstW = null;
   keys.forEach((k,i) => {
-    const px = x(k), py = y(map[k]);
+    const px = xAt(k), py = y(map[k]);
     const isFirst = i===0, isLast = i===keys.length-1;
     if (isFirst){ firstW = map[k]; }
-    // цвет по приросту от первой точки
+    // цвет по приросту от базовой точки (первая точка месяца или предел прошлого месяца)
+    const baseW = (prevW != null ? prevW : map[keys[0]]);
     let col = CHART.line;
-    if (map[k] > firstW) col = CHART.good;
-    else if (map[k] < firstW) col = CHART.bad;
+    if (map[k] > baseW) col = CHART.good;
+    else if (map[k] < baseW) col = CHART.bad;
     parts.push(`<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="4.5" fill="${col}" stroke="${CHART.halo}" stroke-width="1.5"/>`);
     // подпись только для первой/последней и уникальных
     if (isFirst || isLast || keys.length <= 4){
       parts.push(`<text x="${px.toFixed(1)}" y="${(py-10).toFixed(1)}" text-anchor="middle" font-size="26" font-weight="700" fill="${CHART.tick}">${fmtW(map[k])}</text>`);
     }
   });
+
+  // узел предела прошлого месяца (день 0) — выделяем пунктирным кольцом,
+  // значение показано в блоке ИТОГО («с прошлого месяца: … кг»)
+  if (prevW != null){
+    const px = xAt(0), py = y(prevW);
+    parts.push(`<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="5.5" fill="none" stroke="${CHART.tick}" stroke-width="1.5" stroke-dasharray="3,2"/>`);
+  }
 
   return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="График веса по упражнению">${parts.join("")}</svg>`;
 }

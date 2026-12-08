@@ -1826,8 +1826,26 @@ def get_analytics(year: int, month: int):
             """,
             (prefix,),
         ).fetchall()
+
+        # Последний вес по каждому упражнению за предыдущий месяц (для переноса в начало графика):
+        # к каждому name_key текущего месяца подбираем самую позднюю запись с весом в прошлом месяце.
+        prev_year, prev_month = (year - 1, 12) if month == 1 else (year, month - 1)
+        prev_prefix = f"{prev_year:04d}-{prev_month:02d}"
+        prev_rows = conn.execute(
+            """
+            SELECT name_key, weight
+            FROM exercises
+            WHERE substr(date, 1, 7) = %s AND weight IS NOT NULL
+            ORDER BY date, id
+            """,
+            (prev_prefix,),
+        ).fetchall()
     finally:
         conn.close()
+
+    prev_last = {}
+    for r in prev_rows:
+        prev_last[r["name_key"]] = r["weight"]
 
     by_key = {}
     order = []
@@ -1849,6 +1867,7 @@ def get_analytics(year: int, month: int):
             "points": pts,
             "first_weight": first,
             "last_weight": last,
+            "prev_weight": prev_last.get(key),
             "delta": round(last - first, 2),
         })
     return {"items": items}
