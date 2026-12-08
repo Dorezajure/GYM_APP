@@ -416,7 +416,9 @@ function svg(pts, prevW){
   const lo = wMin - pad, hi = wMax + pad;
 
   const totalDays = monthDays();
-  const x = day => PAD.left + (day - 1) / (totalDays - 1) * plotW;
+  // внутренний отступ слева, чтобы первая точка месяца не прилипала к подписям оси Y
+  const X0 = 16;
+  const x = day => PAD.left + X0 + (day - 1) / (totalDays - 1) * (plotW - X0 - 4);
   const y = w => PAD.top + (hi - w) / (hi - lo) * plotH;
 
   // X-подписи: первый, средний, последний день
@@ -444,8 +446,9 @@ function svg(pts, prevW){
   const map = {};                    // day -> weight
   pts.forEach(p => { map[+p.date.split("-")[2]] = p.weight; });
 
-  // X-координата точки: узел «день 0» (предел прошлого месяца) рисуем на левом краю.
-  const xAt = day => day <= 1 ? PAD.left : x(day);
+  // X-координата точки: узел «день 0» (предел прошлого месяца) — на самом левом краю,
+  // первая точка месяца (день 1) — с отступом X0 от подписей оси Y.
+  const xAt = day => day <= 0 ? PAD.left : x(day);
 
   // кривая (сначала может идти узел из прошлого месяца)
   let d = "";
