@@ -798,20 +798,31 @@ def get_month(year: int, month: int):
 
 
 @app.get("/api/weights")
-def get_weights(year: int, month: int):
-    if not 1 <= month <= 12:
-        raise HTTPException(400, "Месяц должен быть от 1 до 12")
-    prefix = f"{year:04d}-{month:02d}"
+def get_weights(year: int, month: Optional[int] = None):
+    """Веса тела. Если month не задан — все замеры за указанный год (для годового графика)."""
     conn = get_db()
     try:
-        rows = conn.execute(
-            """
-            SELECT date, body_weight FROM workout_days
-            WHERE substr(date, 1, 7) = %s AND body_weight IS NOT NULL
-            ORDER BY date
-            """,
-            (prefix,),
-        ).fetchall()
+        if month is None:
+            rows = conn.execute(
+                """
+                SELECT date, body_weight FROM workout_days
+                WHERE substr(date, 1, 4) = substr(%s, 1, 4) AND body_weight IS NOT NULL
+                ORDER BY date
+                """,
+                (str(year),),
+            ).fetchall()
+        else:
+            if not 1 <= month <= 12:
+                raise HTTPException(400, "Месяц должен быть от 1 до 12")
+            prefix = f"{year:04d}-{month:02d}"
+            rows = conn.execute(
+                """
+                SELECT date, body_weight FROM workout_days
+                WHERE substr(date, 1, 7) = %s AND body_weight IS NOT NULL
+                ORDER BY date
+                """,
+                (prefix,),
+            ).fetchall()
     finally:
         conn.close()
     return {"items": [{"date": r["date"], "weight": r["body_weight"]} for r in rows]}

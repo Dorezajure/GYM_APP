@@ -377,6 +377,9 @@
   .chart-stats .up{color:var(--up-fg)}
   .chart-stats .down{color:var(--danger)}
   .chart-wrap{position:relative;width:100%}
+  .chart-mode{display:inline-flex;border:1px solid var(--border);border-radius:999px;overflow:hidden}
+  .chart-mode button{background:transparent;border:0;padding:5px 14px;font-size:12.5px;font-weight:600;color:var(--muted);cursor:pointer}
+  .chart-mode button.on{background:var(--accent);color:#fff}
   #weightChart{display:block;width:100%;height:auto;font-family:inherit}
   .chart-empty{text-align:center;color:var(--muted);padding:36px 10px;font-size:14px}
 
@@ -627,9 +630,13 @@
     <div class="chart-head">
       <h3>Динамика веса за <span id="chartMonthLabel"></span></h3>
       <div class="chart-stats" id="chartStats"></div>
+      <div class="chart-mode" id="chartMode">
+        <button type="button" data-mode="month">Месяц</button>
+        <button type="button" data-mode="year" class="on">Год</button>
+      </div>
     </div>
     <div class="chart-wrap" id="chartWrap">
-      <div class="chart-empty" id="chartEmpty">Нет данных о весе за этот месяц.</div>
+      <div class="chart-empty" id="chartEmpty">Нет данных о весе за этот период.</div>
       <svg id="weightChart" style="display:none"></svg>
     </div>
   </div>
@@ -1203,15 +1210,20 @@ async function removeItem(id) {
 }
 
 async function loadWeights() {
+  const mode = $('chartMode') ? ($('chartMode').querySelector('button.on') || {}).dataset?.mode : null;
+  let url;
+  if (mode === 'year') url = `/api/weights?year=${view.y}`;
+  else url = `/api/weights?year=${view.y}&month=${view.m + 1}`;
   try {
-    const res = await fetch(`/api/weights?year=${view.y}&month=${view.m + 1}`);
+    const res = await fetch(url);
     const data = await res.json();
     chartData = data.items || [];
   } catch { chartData = []; }
-  $('chartMonthLabel').textContent = MONTHS[view.m] + ' ' + view.y;
-  updateChartStats(); renderChart();
+  if (mode === 'year') $('chartMonthLabel').textContent = view.y;
+  else $('chartMonthLabel').textContent = MONTHS[view.m] + ' ' + view.y;
+  updateChartStats(mode); renderChart(mode);
 }
-function updateChartStats() {
+function updateChartStats(mode) {
   const el = $('chartStats');
   if (chartData.length < 2) {
     el.textContent = chartData.length === 1 ? `Одна запись: ${fmtWeight(chartData[0].weight)} кг` : '';
@@ -1221,9 +1233,10 @@ function updateChartStats() {
   const diff = +(last - first).toFixed(1);
   const cls = diff > 0 ? 'up' : diff < 0 ? 'down' : '';
   const sign = diff > 0 ? '+' : '';
-  el.innerHTML = `Изменение за месяц: <b class="${cls}">${sign}${diff} кг</b>`;
+  const label = mode === 'year' ? 'За год' : 'Изменение за месяц';
+  el.innerHTML = `${label}: <b class="${cls}">${sign}${diff} кг</b>`;
 }
-function renderChart() {
+function renderChart(mode) {
   const CHART = getChart();
   const svg = $('weightChart'), empty = $('chartEmpty'), wrap = $('chartWrap');
   if (!chartData.length) { svg.style.display = 'none'; empty.style.display = 'block'; return; }
@@ -1231,12 +1244,10 @@ function renderChart() {
   const W = Math.max(320, wrap.clientWidth || 800), H = 260;
   const PAD = { top: 30, right: 24, bottom: 46, left: 54 };
   const plotW = W - PAD.left - PAD.right, plotH = H - PAD.top - PAD.bottom;
-  const daysInMonth = new Date(view.y, view.m + 1, 0).getDate();
   const ws = chartData.map(i => i.weight);
   let minW = Math.min(...ws), maxW = Math.max(...ws);
   if (maxW - minW < 0.5) { minW -= 1; maxW += 1; }
   else { const pad = (maxW - minW) * 0.15; minW -= pad; maxW += pad; }
-  const xFor = (day) => PAD.left + (daysInMonth > 1 ? ((day - 1) / (daysInMonth - 1)) * plotW : plotW / 2);
   const yFor = (w) => PAD.top + (1 - (w - minW) / (maxW - minW)) * plotH;
   const parts = [];
   const yTicks = 4, range = maxW - minW, decimals = range < 5 ? 1 : 0;
@@ -1247,16 +1258,44 @@ function renderChart() {
     parts.push(`<text x="${PAD.left - 8}" y="${y + 4}" text-anchor="end" font-size="11" fill="${CHART.tick}">${val.toFixed(decimals)}</text>`);
   }
   parts.push(`<line x1="${PAD.left}" y1="${PAD.top + plotH}" x2="${PAD.left + plotW}" y2="${PAD.top + plotH}" stroke="${CHART.axis}" stroke-width="1"/>`);
-  const points = chartData.map(i => {
-    const day = parseInt(i.date.slice(8, 10), 10);
-    return { day, w: i.weight, x: xFor(day), y: yFor(i.weight) };
-  });
+
+  // --- Позиции по оси X ---
+  let points, xLabels, axisLabel, showDateUnderPoint = false;
+  if (mode === 'year') {
+    // Год: X — по абсолютной дате (день года), точки по датам замеров
+    const y0 = new Date(view.y, 0, 1), y1 = new Date(view.y, 11, 31);
+    const total = (y1 - y0) / 86400000; // ~365
+    const xForDate = (iso) => {
+      const dt = new Date(iso + 'T00:00:00');
+      const dayOfYear = (dt - y0) / 86400000;
+      return PAD.left + (dayOfYear / total) * plotW;
+    };
+    points = chartData.map(i => ({ x: xForDate(i.date), y: yFor(i.weight), w: i.weight, date: i.date }));
+    xLabels = [0,1,2,3,4,5,6,7,8,9,10,11].map(m => {
+      const mm = new Date(view.y, m, 1);
+      const x = xForDate(`${view.y}-${String(m+1).padStart(2,'0')}-01`);
+      return { x, label: MONTHS[m].slice(0,3) };
+    });
+    axisLabel = 'Месяцы года';
+  } else {
+    const daysInMonth = new Date(view.y, view.m + 1, 0).getDate();
+    const xFor = (day) => PAD.left + (daysInMonth > 1 ? ((day - 1) / (daysInMonth - 1)) * plotW : plotW / 2);
+    points = chartData.map(i => {
+      const day = parseInt(i.date.slice(8, 10), 10);
+      return { day, w: i.weight, x: xFor(day), y: yFor(i.weight) };
+    });
+    xLabels = [1, 5, 10, 15, 20, 25, daysInMonth].filter((d,i,a)=>a.indexOf(d)===i);
+    xLabels = xLabels.map(d => ({ x: xFor(d), label: String(d) }));
+    showDateUnderPoint = points.length <= 15;
+    axisLabel = 'День месяца';
+  }
+
   if (points.length > 1) {
     let d = `M ${points[0].x} ${points[0].y}`;
     for (let k = 1; k < points.length; k++) d += ` L ${points[k].x} ${points[k].y}`;
     parts.push(`<path d="${d}" fill="none" stroke="${CHART.line}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`);
   }
-  const showDateUnderPoint = points.length <= 15;
+  // точки + подписи значений
   points.forEach(p => {
     if (showDateUnderPoint) {
       parts.push(`<line x1="${p.x}" y1="${p.y}" x2="${p.x}" y2="${PAD.top + plotH}" stroke="${CHART.dashed}" stroke-width="1" stroke-dasharray="2,3"/>`);
@@ -1267,14 +1306,11 @@ function renderChart() {
       parts.push(`<text x="${p.x}" y="${PAD.top + plotH + 18}" text-anchor="middle" font-size="10" fill="${CHART.tick}">${p.day}</text>`);
     }
   });
-  if (!showDateUnderPoint) {
-    const tickDays = [1, 5, 10, 15, 20, 25, daysInMonth];
-    [...new Set(tickDays)].filter(d => d <= daysInMonth).forEach(d => {
-      const x = xFor(d);
-      parts.push(`<text x="${x}" y="${PAD.top + plotH + 18}" text-anchor="middle" font-size="10" fill="${CHART.tick}">${d}</text>`);
-    });
-  }
-  parts.push(`<text x="${W / 2}" y="${H - 8}" text-anchor="middle" font-size="10" fill="${CHART.subtitle}">День месяца</text>`);
+  // подписи оси X
+  xLabels.forEach(t => {
+    parts.push(`<text x="${t.x}" y="${PAD.top + plotH + 18}" text-anchor="middle" font-size="10" fill="${CHART.tick}">${t.label}</text>`);
+  });
+  parts.push(`<text x="${W / 2}" y="${H - 8}" text-anchor="middle" font-size="10" fill="${CHART.subtitle}">${axisLabel}</text>`);
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
   svg.setAttribute('width', W); svg.setAttribute('height', H);
   svg.innerHTML = parts.join('');
@@ -1282,8 +1318,18 @@ function renderChart() {
 let chartResizeTimer;
 window.addEventListener('resize', () => {
   clearTimeout(chartResizeTimer);
-  chartResizeTimer = setTimeout(() => { if (chartData.length) renderChart(); }, 150);
+  chartResizeTimer = setTimeout(() => { if (chartData.length) { const m = $('chartMode') ? ($('chartMode').querySelector('button.on')||{}).dataset?.mode : null; renderChart(m); } }, 150);
 });
+
+const chartModeEl = $('chartMode');
+if (chartModeEl) {
+  chartModeEl.addEventListener('click', (e) => {
+    const btn = e.target.closest('button'); if (!btn) return;
+    chartModeEl.querySelectorAll('button').forEach(b => b.classList.remove('on'));
+    btn.classList.add('on');
+    loadWeights();
+  });
+}
 
 // ====== Достижения ======
 let achState = null;
