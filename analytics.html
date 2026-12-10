@@ -278,9 +278,6 @@
       </div>
     </div>
     <div class="hm-stats">
-      <div class="hm-stat"><div class="n" id="hmSessions">0</div><div class="l">тренировок</div></div>
-      <div class="hm-stat"><div class="n" id="hmPerWeek">0</div><div class="l">в неделю</div></div>
-      <div class="hm-stat"><div class="n" id="hmStreak">0</div><div class="l">текущая серия</div></div>
       <div class="hm-stat"><div class="n" id="hmMonth">0</div><div class="l" id="hmMonthLabel">в месяц</div></div>
     </div>
     <div class="hm-scroll"><div class="hm-grid" id="hmGrid"></div></div>
@@ -643,13 +640,7 @@ function renderHeatmap(){
   }
   grid.innerHTML = html;
 
-  // KPI
-  const activeDays = days.filter(d=>d.sessions>0);
-  $("#hmSessions").textContent = activeDays.length;
-  $("#hmPerWeek").textContent = (activeDays.length/26).toFixed(1);
-  $("#hmStreak").textContent = currentStreak(days) + " дн.";
-
-  // Счётчик тренировок за выбранный месяц (активные дни в месяце селектора)
+  // KPI — количество тренировок за выбранный месяц (активные дни в месяце селектора)
   const monPrefix = selYear() + "-" + String(selMonth()).padStart(2,"0");
   const monthActive = days.filter(d => d.date.slice(0,7) === monPrefix && d.sessions>0).length;
   $("#hmMonth").textContent = monthActive;
@@ -662,16 +653,6 @@ function renderHeatmap(){
 function todayIso(){
   const d = new Date();
   return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
-}
-
-function currentStreak(days){
-  // текущая серия = подряд активных дней, заканчивая последним днём с активностью (или сегодня)
-  let streak = 0;
-  for(let i=days.length-1;i>=0;i--){
-    if(days[i].sessions>0) streak++;
-    else break;
-  }
-  return streak;
 }
 
 function shortRange(){
