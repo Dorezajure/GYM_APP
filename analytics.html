@@ -212,7 +212,7 @@
   }
   .seg button.on{background:var(--seg-btn-on);color:var(--text);box-shadow:0 1px 2px rgba(0,0,0,.06);font-weight:600}
 
-  .hm-stats{display:flex;gap:10px;margin-bottom:12px}
+  .hm-stats{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:12px}
   .hm-stat{
     flex:1;background:var(--border-soft);border:1px solid var(--border);
     border-radius:12px;padding:10px;text-align:center;
@@ -281,6 +281,7 @@
       <div class="hm-stat"><div class="n" id="hmSessions">0</div><div class="l">тренировок</div></div>
       <div class="hm-stat"><div class="n" id="hmPerWeek">0</div><div class="l">в неделю</div></div>
       <div class="hm-stat"><div class="n" id="hmStreak">0</div><div class="l">текущая серия</div></div>
+      <div class="hm-stat"><div class="n" id="hmMonth">0</div><div class="l" id="hmMonthLabel">в месяц</div></div>
     </div>
     <div class="hm-scroll"><div class="hm-grid" id="hmGrid"></div></div>
     <div class="hm-legend">
@@ -647,6 +648,12 @@ function renderHeatmap(){
   $("#hmSessions").textContent = activeDays.length;
   $("#hmPerWeek").textContent = (activeDays.length/26).toFixed(1);
   $("#hmStreak").textContent = currentStreak(days) + " дн.";
+
+  // Счётчик тренировок за выбранный месяц (активные дни в месяце селектора)
+  const monPrefix = selYear() + "-" + String(selMonth()).padStart(2,"0");
+  const monthActive = days.filter(d => d.date.slice(0,7) === monPrefix && d.sessions>0).length;
+  $("#hmMonth").textContent = monthActive;
+  $("#hmMonthLabel").textContent = "тренировок · " + (MONTHS[selMonth()-1] || "").toLowerCase();
 
   const names = {sessions:"Тренировки по дням", sets:"Объём (подходы×повторения×вес)", days:"Дни с тренировкой"};
   $("#hmFoot").textContent = names[hmMetric] + " · " + shortRange();
