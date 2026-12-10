@@ -1969,7 +1969,7 @@ def get_heatmap(year: int, month: int):
 #   "volume_kg" всего объёма в кг (sets*reps*weight)
 # image — больше не используется: стикер-бейдж с эмодзи формируется на фронтенде (image = None).
 ACHIEVEMENTS = [
-    {"key": "first_workout", "title": "Первая тренировка", "desc": "Записан первый день активности", "icon": "🔥", "metric": "total", "goal": 1, "image": None},
+    {"key": "first_workout", "title": "Первая тренировка", "desc": "Первая тренировка за неделю", "icon": "🔥", "metric": "week_first", "goal": 1, "image": None},
     {"key": "total_10",      "title": "Десятка",          "desc": "10 тренировочных дней всего", "icon": "🎯", "metric": "total", "goal": 10, "image": None},
     {"key": "total_25",      "title": "Четверть сотни",   "desc": "25 тренировочных дней всего", "icon": "🚀", "metric": "total", "goal": 25, "image": None},
     {"key": "total_50",      "title": "Полусотня",        "desc": "50 тренировочных дней всего", "icon": "🏆", "metric": "total", "goal": 50, "image": None},
@@ -2070,6 +2070,22 @@ def get_achievements():
             except Exception:
                 continue
 
+        # Есть ли тренировка в текущей календарной неделе (Пн–Вс) — «первая тренировка недели»
+        week_first = 0
+        try:
+            from datetime import date as _cdate, timedelta as _ctd
+            today = _cdate.today()
+            mon = today - _ctd(days=today.weekday())          # понедельник текущей недели
+            sun = mon + _ctd(days=6)
+            mon_s = mon.strftime("%Y-%m-%d")
+            sun_s = sun.strftime("%Y-%m-%d")
+            for ds in dates:
+                if mon_s <= ds <= sun_s:
+                    week_first = 1
+                    break
+        except Exception:
+            week_first = 0
+
         # Максимум активных дней за календарную неделю (Пн–Вс)
         week_workouts = 0
         if dates:
@@ -2097,6 +2113,7 @@ def get_achievements():
             "sets": total_sets,
             "volume_kg": total_volume,
             "long_workout": long_workout,
+            "week_first": week_first,
             "week_workouts": week_workouts,
             "month_workouts": month_workouts,
         }
